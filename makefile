@@ -6,7 +6,18 @@ ALL_TESTS = $(wildcard test/*.cpp)
 LOAD_TESTS = $(wildcard test/*LOAD*.cpp test/*Load*.cpp)
 UNIT_TESTS = $(filter-out $(LOAD_TESTS), $(ALL_TESTS))
 
-.PHONY: main1 main2 test test_avl test_set test_vfs load_test load_test_avl load_test_vfs all_test plot_AVL plot_VFS clean
+.PHONY: laba1 laba2 qt main1 main2 test test_avl test_set test_vfs load_test load_test_avl load_test_vfs all_test plot_AVL plot_VFS clean
+
+QT_FLAGS = $(shell pkg-config --cflags Qt6Widgets)
+QT_LIBS = $(shell pkg-config --libs Qt6Widgets)
+
+laba1: main1
+
+laba2: qt
+
+qt:
+	$(CXX) -std=c++17 -O2 -Iinclude $(QT_FLAGS) -DLAB_ROOT=\"$(CURDIR)\" qt_finder/main.cpp qt_finder/FinderWindow.cpp -o qt_finder_bin $(QT_LIBS)
+	./qt_finder_bin
 
 main1:
 	$(CXX) $(CXXFLAGS) src/lab1/main_lab1.cpp -o main1_bin
@@ -55,7 +66,7 @@ plot_VFS: load_test_vfs
 	python3 scripts/plot2.py
 
 clean:
-	rm -f main main1_bin main2_bin test_bin test_avl_bin test_set_bin test_vfs_bin load_test_bin load_test_avl_bin load_test_vfs_bin all_test_bin benchmark.csv benchmark_vfs.csv benchmark_plot.png
+	rm -f main qt_finder_bin main1_bin main2_bin test_bin test_avl_bin test_set_bin test_vfs_bin load_test_bin load_test_avl_bin load_test_vfs_bin all_test_bin benchmark.csv benchmark_vfs.csv benchmark_plot.png
 	find . -type f -name "*.o" -delete
 	find . -type f -name "*.out" -delete
 	find . -type f -name "*.gch" -delete

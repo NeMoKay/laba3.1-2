@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include <fstream>
+#include <filesystem>
 #include <stdexcept>
 #include "Avl_tree.hpp"
 
@@ -118,7 +119,24 @@ inline void VirtualFS::mkdir(const std::string& path){
 inline void VirtualFS::touch(const std::string& path){
     std::string full_path = make_full_path(path);
     std::string disk_path = full_path.substr(1);
-    touch(full_path, disk_path);
+
+    if(std::filesystem::exists(disk_path)){
+        touch(full_path, disk_path);
+        return;
+    }
+
+    create_node(full_path, false, disk_path);
+
+    std::filesystem::path parent = std::filesystem::path(disk_path).parent_path();
+    std::error_code error;
+    if(!parent.empty()){
+        std::filesystem::create_directories(parent, error);
+    }
+    std::ofstream file(disk_path);
+    if(error || !file.is_open()){
+        FS_tree.remove(full_path);
+        throw std::runtime_error("Не удалось создать реальный файл: " + disk_path);
+    }
 }
 
 
