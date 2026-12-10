@@ -29,15 +29,7 @@ make laba2
 
 ## Лабораторная работа №2
 
-### Задача
-
-И-12. Реализация виртуальной файловой системы. Реальные файлы на диске привязываются к иерархии директорий, которая существует только в оперативной памяти:
-
-- создание файла в VFS — это прикрепление реального файла;
-- удаление из VFS не удаляет файл с диска;
-- перемещение и переименование в VFS не трогают физический файл.
-
-### Рейтинг
+### Баллы
 
 | Пункт | Баллы |
 |---|---:|
@@ -49,9 +41,6 @@ make laba2
 | **Итого** | **51** |
 
 ### Техническое задание
-
-Вход: команды пользователя и реальные файлы на диске.
-Выход: состояние виртуального дерева, содержимое директории, содержимое файла.
 
 | Команда | Действие | Ошибки |
 |---|---|---|
@@ -65,18 +54,13 @@ make laba2
 | `rm <путь>...` | удалить из VFS, файл на диске остаётся | корень, путь не найден, директория не пуста |
 | `mv <старый> <новый>` | переместить или переименовать файл | путь не найден, это директория, новый путь занят |
 
-Пути бывают абсолютные (`/a/b`) и относительные (`b`, `.`, `..`). Ошибки — исключения `std::invalid_argument` и `std::runtime_error`. Интерфейс показывает их красным в консоли и продолжает работу.
-
 ### Архитектура
 
-- `include/VirtualFS.hpp` — класс `VirtualFS`. Хранит `AVLTree<std::string, FSNode>`: ключ — полный путь, значение — узел `FSNode {name, path, is_directory, real_path}`. Поиск, создание и удаление узла — $O(\log n)$. `ls` обходит дерево итератором по возрастанию ключей и отбирает прямых потомков по префиксу пути — $O(n)$.
-- `qt_finder/FinderWindow.hpp`, `qt_finder/FinderWindow.cpp` — окно на Qt 6 Widgets.
-- `qt_finder/main.cpp` — точка входа. Делает корень лабы рабочей папкой, чтобы короткий `touch` находил файлы.
-- `qt_finder/CMakeLists.txt` — только для открытия проекта в Qt Creator. Собирается проект через `make qt`.
+- `include/VirtualFS.hpp` — класс `VirtualFS`. Хранит `AVLTree<std::string, FSNode>`: ключ — полный путь, значение — узел `FSNode {name, path, is_directory, real_path}`. 
 
 ### Интерфейс
 
-Окно в стиле Finder:
+Окно в стиле Finder:z
 
 - сверху — кнопки «в корень» и «вверх», текущий путь, переключатель «Значки / Список»;
 - слева — дерево директорий, клик переходит в директорию;
@@ -87,59 +71,7 @@ make laba2
 
 Любое действие мышью выполняется как команда и печатается в консоли.
 
-### Пример работы
-
-Используются файлы из папки `directory/` в корне лабы.
-
-```text
-/ $ mkdir /directory
-/ $ cd directory
-/directory $ mkdir director2
-/directory $ touch text.txt
-/directory $ touch text1.txt
-/directory $ touch director2/text3.txt
-/directory $ ls
-director2/  text.txt  text1.txt
-/directory $ cat text.txt
-00000000
-/directory $ cd director2
-/directory/director2 $ pwd
-/directory/director2
-/directory/director2 $ cat text3.txt
-333333333333
-/directory/director2 $ cd ..
-/directory $ touch notes.txt
-/directory $ ls
-director2/  notes.txt  text.txt  text1.txt
-/directory $ mv text1.txt director2/old.txt
-/directory $ ls director2
-old.txt  text3.txt
-/directory $ rm notes.txt
-/directory $ ls
-director2/  text.txt
-/directory $ rm director2
-Директория не пуста: /directory/director2
-/directory $ cat director2
-Это директория, а не файл: /directory/director2
-/directory $ cd /nope
-Директория не найдена: /nope
-```
-
-Что после этой сессии на диске:
-
-- `directory/notes.txt` создан командой `touch notes.txt` и остался после `rm`;
-- `directory/text1.txt` остался на месте, хотя в VFS он теперь `/directory/director2/old.txt`.
-
-### Ограничения
-
-- `mkdir` не создаёт промежуточные директории (нет `-p`).
-- `mv` не перемещает директории; новый путь указывается целиком, с именем файла.
-- `rm` не удаляет непустую директорию.
-- `..` работает только отдельным аргументом: `cd ..` работает, `cd ../x` — нет.
-
 ## Сборка и запуск
-
-Нужны g++ с C++17, GoogleTest, Qt 6 (`brew install qt`), pkg-config, Python 3 с pandas и matplotlib для графиков.
 
 | Команда | Что делает |
 |---|---|
@@ -151,6 +83,6 @@ director2/  text.txt
 | `make load_test` | нагрузочные тесты: АВЛ против `std::map`, VFS против `std::map` |
 | `make load_test_avl`, `make load_test_vfs` | нагрузочные тесты по отдельности |
 | `make all_test` | все тесты разом |
-| `make plot_AVL` | нагрузочный тест АВЛ и график по `benchmark.csv` (`scripts/plot1.py`) |
-| `make plot_VFS` | нагрузочный тест VFS и график по `benchmark_vfs.csv` (`scripts/plot2.py`) |
+| `make plot_AVL` | нагрузочный тест АВЛ и график по `benchmark.csv` |
+| `make plot_VFS` | нагрузочный тест VFS и график по `benchmark_vfs.csv` |
 | `make clean` | удалить бинарники и CSV |
