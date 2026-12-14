@@ -34,7 +34,7 @@ TEST(LoadTestVFS, CompareVirtualFSWithStdMap){
         vfs.touch(paths[i], bench_disk_file);
     }
     auto listed = vfs.ls("/dir");
-    volatile size_t found_count = listed.size();
+    volatile size_t found_count = listed.GetSize();
     (void)found_count;
     for (size_t i = 0; i < VFS_LOAD_SIZE; ++i){
         vfs.rm(paths[i]);
@@ -44,14 +44,12 @@ TEST(LoadTestVFS, CompareVirtualFSWithStdMap){
 
     auto start_standard = std::chrono::high_resolution_clock::now();
     std::map<std::string, VirtualFS::FSNode> std_fs;
-    std_fs["/"] = VirtualFS::FSNode("/", "/", true);
-    std_fs["/dir"] = VirtualFS::FSNode("dir", "/dir", true);
+    std_fs["/"] = VirtualFS::FSNode(true);
+    std_fs["/dir"] = VirtualFS::FSNode(true);
     for (size_t i = 0; i < VFS_LOAD_SIZE; ++i){
         std::ifstream file(bench_disk_file);
         if (file.is_open()){
-            size_t pos = paths[i].find_last_of('/');
-            std::string name = paths[i].substr(pos + 1);
-            std_fs[paths[i]] = VirtualFS::FSNode(name, paths[i], false, bench_disk_file);
+            std_fs[paths[i]] = VirtualFS::FSNode(false, bench_disk_file);
         }
     }
     std::vector<VirtualFS::FSNode> std_listed;
@@ -149,21 +147,20 @@ TEST(LoadTestVFS, ExportVFSBenchmarkForPlot){
         for (size_t i = 0; i < n; ++i) vfs.touch(paths[i], bench_disk_file);
         auto t2 = std::chrono::high_resolution_clock::now();
         auto items = vfs.ls("/dir");
-        volatile size_t cnt1 = items.size();
+        volatile size_t cnt1 = items.GetSize();
         (void)cnt1;
         auto t3 = std::chrono::high_resolution_clock::now();
         for (size_t i = 0; i < n; ++i) vfs.rm(paths[i]);
         auto t4 = std::chrono::high_resolution_clock::now();
 
         std::map<std::string, VirtualFS::FSNode> mp;
-        mp["/"] = VirtualFS::FSNode("/", "/", true);
-        mp["/dir"] = VirtualFS::FSNode("dir", "/dir", true);
+        mp["/"] = VirtualFS::FSNode(true);
+        mp["/dir"] = VirtualFS::FSNode(true);
         auto s1 = std::chrono::high_resolution_clock::now();
         for (size_t i = 0; i < n; ++i){
             std::ifstream f(bench_disk_file);
             if (f.is_open()){
-                size_t pos = paths[i].find_last_of('/');
-                mp[paths[i]] = VirtualFS::FSNode(paths[i].substr(pos + 1), paths[i], false, bench_disk_file);
+                mp[paths[i]] = VirtualFS::FSNode(false, bench_disk_file);
             }
         }
         auto s2 = std::chrono::high_resolution_clock::now();

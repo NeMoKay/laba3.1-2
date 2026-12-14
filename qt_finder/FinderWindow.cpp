@@ -20,14 +20,13 @@
 #include <QTreeWidget>
 #include <QUrl>
 #include <QVBoxLayout>
-#include <algorithm>
 
 namespace{
 
 const int IS_DIR_ROLE = Qt::UserRole;
 const int PATH_ROLE = Qt::UserRole + 1;
 
-const QStringList COMMANDS = {"ls", "mkdir", "touch", "cat", "cd", "pwd", "rm", "mv", "clear", "help"};
+const QStringList COMMANDS = {"ls", "mkdir", "touch", "cat", "cd", "pwd", "rm", "mv", "clear"};
 
 QString quote(const QString& text){
     return "\"" + text + "\"";
@@ -43,7 +42,7 @@ FinderWindow::FinderWindow(QWidget* parent) : QMainWindow(parent){
     setAcceptDrops(true);
     build_ui();
     refresh();
-    print("VirtualFS Finder. Введите help, чтобы увидеть список команд.");
+    print("VirtualFS Finder. Команды: ls, mkdir, touch, cat, cd, pwd, rm, mv, clear.");
     print("Реальные файлы можно перетащить в окно — они прикрепятся к текущей директории.");
     command->setFocus();
 }
@@ -134,7 +133,7 @@ void FinderWindow::build_ui(){
 
     command = new QLineEdit;
     command->setFont(mono);
-    command->setPlaceholderText("ls, mkdir, touch, cat, cd, rm, mv, pwd, help");
+    command->setPlaceholderText("ls, mkdir, touch, cat, cd, pwd, rm, mv, clear");
     command->installEventFilter(this);
     connect(command, &QLineEdit::returnPressed, this, [this]{
         QString line = command->text().trimmed();
@@ -183,24 +182,27 @@ void FinderWindow::refresh(){
     up_button->setEnabled(pwd != "/");
 
     QFileIconProvider icons;
-    std::vector<VirtualFS::FSNode> nodes = fs.ls();
-    std::stable_partition(nodes.begin(), nodes.end(), [](const VirtualFS::FSNode& node){
-        return node.is_directory;
-    });
+    DynamicArray<std::string> paths = fs.ls();
 
     view->clear();
-    for(const auto& node : nodes){
-        QIcon icon = icons.icon(node.is_directory ? QFileIconProvider::Folder : QFileIconProvider::File);
-        auto* item = new QListWidgetItem(icon, to_qt(node.name));
-        item->setData(IS_DIR_ROLE, node.is_directory);
-        item->setData(PATH_ROLE, to_qt(node.path));
-        if(node.is_directory){
-            item->setToolTip(to_qt(node.path));
+    for(bool directories : {true, false}){
+        for(const auto& path : paths){
+            VirtualFS::FSNode node = fs.get(path);
+            if(node.is_directory != directories){
+                continue;
+            }
+            QIcon icon = icons.icon(node.is_directory ? QFileIconProvider::Folder : QFileIconProvider::File);
+            auto* item = new QListWidgetItem(icon, to_qt(VirtualFS::name_of(path)));
+            item->setData(IS_DIR_ROLE, node.is_directory);
+            item->setData(PATH_ROLE, to_qt(path));
+            if(node.is_directory){
+                item->setToolTip(to_qt(path));
+            }
+            else{
+                item->setToolTip(to_qt(path) + "\n→ " + to_qt(node.real_path));
+            }
+            view->addItem(item);
         }
-        else{
-            item->setToolTip(to_qt(node.path) + "\n→ " + to_qt(node.real_path));
-        }
-        view->addItem(item);
     }
 
     sidebar->clear();
@@ -213,22 +215,22 @@ void FinderWindow::refresh(){
     fill_sidebar(root_item, "/");
     sidebar->expandAll();
 
-    status->setText(QString("Объектов: %1").arg(nodes.size()));
+    status->setText(QString("Объектов: %1").arg(paths.GetSize()));
 }
 
 void FinderWindow::fill_sidebar(QTreeWidgetItem* parent, const std::string& path){
     QFileIconProvider icons;
-    for(const auto& node : fs.ls(path)){
-        if(!node.is_directory){
+    for(const auto& child : fs.ls(path)){
+        if(!fs.get(child).is_directory){
             continue;
         }
-        auto* item = new QTreeWidgetItem(parent, {to_qt(node.name)});
+        auto* item = new QTreeWidgetItem(parent, {to_qt(VirtualFS::name_of(child))});
         item->setIcon(0, icons.icon(QFileIconProvider::Folder));
-        item->setData(0, PATH_ROLE, to_qt(node.path));
-        if(node.path == fs.pwd()){
+        item->setData(0, PATH_ROLE, to_qt(child));
+        if(child == fs.pwd()){
             sidebar->setCurrentItem(item);
         }
-        fill_sidebar(item, node.path);
+        fill_sidebar(item, child);
     }
 }
 
@@ -255,14 +257,14 @@ void FinderWindow::run_command(const QString& cmd, const QStringList& args){
     };
 
     if(cmd == "ls"){
-        std::vector<VirtualFS::FSNode> nodes = fs.ls(arg(0));
-        if(nodes.empty()){
+        DynamicArray<std::string> paths = fs.ls(arg(0));
+        if(paths.GetSize() == 0){
             print("(пусто)");
             return;
         }
         QStringList names;
-        for(const auto& node : nodes){
-            names << to_qt(node.name) + (node.is_directory ? "/" : "");
+        for(const auto& path : paths){
+            names << to_qt(VirtualFS::name_of(path)) + (fs.get(path).is_directory ? "/" : "");
         }
         print(names.join("  "));
     }
@@ -319,20 +321,8 @@ void FinderWindow::run_command(const QString& cmd, const QStringList& args){
     else if(cmd == "clear"){
         console->clear();
     }
-    else if(cmd == "help"){
-        print("ls [путь]                      содержимое директории\n"
-              "mkdir <путь>...                создать директорию\n"
-              "touch <путь> [реальный_файл]   прикрепить реальный файл к VFS\n"
-              "cat <файл>                     показать содержимое файла\n"
-              "cd [путь]                      перейти в директорию (без аргумента — в /)\n"
-              "pwd                            текущий путь\n"
-              "rm <путь>...                   удалить из VFS, реальный файл не трогается\n"
-              "mv <старый> <новый>            переместить или переименовать файл\n"
-              "clear                          очистить консоль\n"
-              "↑/↓ — история команд, Tab — автодополнение, Delete — удалить выбранное");
-    }
     else{
-        throw std::invalid_argument(("Неизвестная команда: " + cmd + ". Введите help").toStdString());
+        throw std::invalid_argument(("Неизвестная команда: " + cmd).toStdString());
     }
 }
 
@@ -391,18 +381,17 @@ void FinderWindow::complete(){
             list_path = dir_part.chopped(1).toStdString();
         }
 
-        std::vector<VirtualFS::FSNode> nodes;
         try{
-            nodes = fs.ls(list_path);
+            DynamicArray<std::string> paths = fs.ls(list_path);
+            for(const auto& path : paths){
+                QString name = to_qt(VirtualFS::name_of(path));
+                if(name.startsWith(name_part)){
+                    matches << dir_part + name + (fs.get(path).is_directory ? "/" : "");
+                }
+            }
         }
         catch(const std::exception&){
             return;
-        }
-        for(const auto& node : nodes){
-            QString name = to_qt(node.name);
-            if(name.startsWith(name_part)){
-                matches << dir_part + name + (node.is_directory ? "/" : "");
-            }
         }
     }
 

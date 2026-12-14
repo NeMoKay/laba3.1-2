@@ -2,20 +2,20 @@
 
 TEST_F(VirtualFS_Fixture, avl_compatibility_with_fsnode){
     AVLTree<std::string, VirtualFS::FSNode> node_tree;
-    node_tree.insert("/", VirtualFS::FSNode("/", "/", true));
-    node_tree.insert("/b_dir", VirtualFS::FSNode("b_dir", "/b_dir", true));
-    node_tree.insert("/a_file.txt", VirtualFS::FSNode("a_file.txt", "/a_file.txt", false, disk_file_1));
+    node_tree.insert("/", VirtualFS::FSNode(true));
+    node_tree.insert("/b_dir", VirtualFS::FSNode(true));
+    node_tree.insert("/a_file.txt", VirtualFS::FSNode(false, disk_file_1));
 
     EXPECT_EQ(node_tree.len(), 3) << "Ожидаемая длина дерева узлов 3. По факту : " << node_tree.len();
     EXPECT_TRUE(node_tree.key_be("/a_file.txt")) << "Ключ /a_file.txt должен присутствовать в AVLTree";
     EXPECT_EQ(node_tree.search("/a_file.txt").real_path, disk_file_1) << "Неверный real_path в узле AVLTree";
 
     std::vector<std::string> iterated_paths;
-    for (const auto& node : node_tree){
-        iterated_paths.push_back(node.path);
+    for (auto it = node_tree.GetIterator(); it.HasNext(); it.Next()){
+        iterated_paths.push_back(it.GetCurrentKey());
     }
     std::vector<std::string> expected ={"/", "/a_file.txt", "/b_dir"};
-    EXPECT_EQ(iterated_paths, expected) << "Range-based итератор AVLTree должен обходить FSNode в алфавитном порядке путей";
+    EXPECT_EQ(iterated_paths, expected) << "Итератор AVLTree должен обходить ключи-пути в алфавитном порядке";
 
     if (testing::Test::HasFailure()){
         std::cout << "\n---Дерево узлов FSNode---\n";
@@ -25,7 +25,7 @@ TEST_F(VirtualFS_Fixture, avl_compatibility_with_fsnode){
 
 TEST_F(VirtualFS_Fixture, def_constructor_and_pwd){
     EXPECT_EQ(empty_fs->pwd(), "/") << "Ожидалась корневая директория '/'. По факту : " << empty_fs->pwd();
-    EXPECT_TRUE(empty_fs->ls().empty()) << "Корневая директория новой ФС должна быть пустой";
+    EXPECT_EQ(empty_fs->ls().GetSize(), 0) << "Корневая директория новой ФС должна быть пустой";
 
     if (testing::Test::HasFailure()){
         std::cout << "\n---Пустая ФС---\n";
@@ -39,7 +39,7 @@ TEST_F(VirtualFS_Fixture, mkdir_and_touch_overloads){
     fs->touch("/" + disk_file_auto);
 
     auto root_items = fs->ls("/");
-    EXPECT_EQ(root_items.size(), 4) << "Ожидалось 4 элемента в корне (auto_disk.txt, docs, media, src). По факту : " << root_items.size();
+    EXPECT_EQ(root_items.GetSize(), 4) << "Ожидалось 4 элемента в корне (auto_disk.txt, docs, media, src). По факту : " << root_items.GetSize();
     EXPECT_EQ(fs->cat("/" + disk_file_auto), "Автопривязка\n") << "Неверное содержимое файла при одноаргументном touch";
     EXPECT_EQ(fs->cat("/media/note.txt"), "Первая строка\nВторая строка\n") << "Неверное содержимое файла при двухаргументном touch";
 
@@ -79,23 +79,25 @@ TEST_F(VirtualFS_Fixture, cd_and_relative_paths){
 
 TEST_F(VirtualFS_Fixture, ls_filtering_and_single_file){
     auto root_ls = fs->ls("/");
-    ASSERT_EQ(root_ls.size(), 2) << "В корне должны отображаться только docs и src, без вложенных файлов";
-    EXPECT_EQ(root_ls[0].name, "docs");
-    EXPECT_TRUE(root_ls[0].is_directory);
-    EXPECT_EQ(root_ls[1].name, "src");
-    EXPECT_TRUE(root_ls[1].is_directory);
+    ASSERT_EQ(root_ls.GetSize(), 2) << "В корне должны отображаться только docs и src, без вложенных файлов";
+    EXPECT_EQ(root_ls[0], "/docs");
+    EXPECT_EQ(VirtualFS::name_of(root_ls[0]), "docs");
+    EXPECT_TRUE(fs->get(root_ls[0]).is_directory);
+    EXPECT_EQ(root_ls[1], "/src");
+    EXPECT_EQ(VirtualFS::name_of(root_ls[1]), "src");
+    EXPECT_TRUE(fs->get(root_ls[1]).is_directory);
 
     auto docs_ls = fs->ls("/docs");
-    ASSERT_EQ(docs_ls.size(), 2) << "В /docs должны быть только labs и readme.txt";
-    EXPECT_EQ(docs_ls[0].name, "labs");
-    EXPECT_TRUE(docs_ls[0].is_directory);
-    EXPECT_EQ(docs_ls[1].name, "readme.txt");
-    EXPECT_FALSE(docs_ls[1].is_directory);
+    ASSERT_EQ(docs_ls.GetSize(), 2) << "В /docs должны быть только labs и readme.txt";
+    EXPECT_EQ(VirtualFS::name_of(docs_ls[0]), "labs");
+    EXPECT_TRUE(fs->get(docs_ls[0]).is_directory);
+    EXPECT_EQ(VirtualFS::name_of(docs_ls[1]), "readme.txt");
+    EXPECT_FALSE(fs->get(docs_ls[1]).is_directory);
 
     auto file_ls = fs->ls("/docs/readme.txt");
-    ASSERT_EQ(file_ls.size(), 1) << "ls от файла должен возвращать вектор из 1 элемента";
-    EXPECT_EQ(file_ls[0].path, "/docs/readme.txt");
-    EXPECT_FALSE(file_ls[0].is_directory);
+    ASSERT_EQ(file_ls.GetSize(), 1) << "ls от файла должен возвращать массив из 1 элемента";
+    EXPECT_EQ(file_ls[0], "/docs/readme.txt");
+    EXPECT_FALSE(fs->get(file_ls[0]).is_directory);
 
     if (testing::Test::HasFailure()){
         std::cout << "\n---Состояние ФС при проверке ls---\n";
@@ -119,7 +121,7 @@ TEST_F(VirtualFS_Fixture, cat_reads_real_file){
 TEST_F(VirtualFS_Fixture, mv_preserves_physical_file){
     fs->mv("/docs/readme.txt", "/src/moved_readme.txt");
 
-    EXPECT_EQ(fs->ls("/docs").size(), 1) << "После mv старый файл должен исчезнуть из /docs";
+    EXPECT_EQ(fs->ls("/docs").GetSize(), 1) << "После mv старый файл должен исчезнуть из /docs";
     EXPECT_EQ(fs->cat("/src/moved_readme.txt"), "Первая строка\nВторая строка\n") << "Содержимое перемещенного файла должно сохраниться";
 
     std::ifstream real_check(disk_file_1);
@@ -133,10 +135,10 @@ TEST_F(VirtualFS_Fixture, mv_preserves_physical_file){
 
 TEST_F(VirtualFS_Fixture, rm_preserves_physical_file){
     fs->rm("/docs/labs/report.txt");
-    EXPECT_TRUE(fs->ls("/docs/labs").empty()) << "После удаления файла директория /docs/labs должна стать пустой";
+    EXPECT_EQ(fs->ls("/docs/labs").GetSize(), 0) << "После удаления файла директория /docs/labs должна стать пустой";
 
     fs->rm("/docs/labs");
-    EXPECT_EQ(fs->ls("/docs").size(), 1) << "Пустая директория /docs/labs должна удаляться без ошибок";
+    EXPECT_EQ(fs->ls("/docs").GetSize(), 1) << "Пустая директория /docs/labs должна удаляться без ошибок";
 
     std::ifstream real_check(disk_file_2);
     EXPECT_TRUE(real_check.is_open()) << "Удаление из виртуальной ФС не должно удалять реальный файл с диска!";

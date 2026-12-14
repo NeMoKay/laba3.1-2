@@ -12,10 +12,7 @@ set(LAB_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/../include)
 
 add_executable(qt_finder
     main.cpp
-    FinderWindow.hpp
     FinderWindow.cpp
-    ${LAB_INCLUDE}/Avl_tree.hpp
-    ${LAB_INCLUDE}/VirtualFS.hpp
 )
 
 target_include_directories(qt_finder PRIVATE ${LAB_INCLUDE})

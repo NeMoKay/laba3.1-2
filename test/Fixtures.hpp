@@ -94,8 +94,8 @@ inline std::string show_set(const Set<T>& s){
 
 inline std::string show_fs(const VirtualFS& fs){
     std::string res = "[pwd=" + fs.pwd() + " | содержимое текущей директории: ";
-    for (const auto& item : fs.ls()){
-        res += item.name + (item.is_directory ? "/ " : " ");
+    for (const auto& path : fs.ls()){
+        res += VirtualFS::name_of(path) + (fs.get(path).is_directory ? "/ " : " ");
     }
     res += "]\n";
     return res;

@@ -1,0 +1,28 @@
+{
+    "configurations": [
+        {
+            "name": "Mac",
+            "compilerPath": "/usr/bin/clang++",
+            "cStandard": "c17",
+            "cppStandard": "c++17",
+            "intelliSenseMode": "macos-clang-arm64",
+            "includePath": [
+                "${workspaceFolder}/include",
+                "${workspaceFolder}/test",
+                "${workspaceFolder}/qt_finder",
+                "/opt/homebrew/include",
+                "/opt/homebrew/lib/QtWidgets.framework/Headers",
+                "/opt/homebrew/lib/QtGui.framework/Headers",
+                "/opt/homebrew/lib/QtCore.framework/Headers"
+            ],
+            "macFrameworkPath": [
+                "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks",
+                "/opt/homebrew/lib"
+            ],
+            "defines": [
+                "LAB_ROOT=\"${workspaceFolder}\""
+            ]
+        }
+    ],
+    "version": 4
+}

@@ -100,7 +100,9 @@ TEST_P(AVLInvalidArgParamTest, invalid_arguments_throw){
     EXPECT_FALSE(tree_int->key_be(missing_key)) << "Ключ " << missing_key << " не должен присутствовать в дереве";
     EXPECT_THROW(tree_int->search(missing_key), std::invalid_argument) << "Ожидается std::invalid_argument при search(" << missing_key << "). По факту : исключение не выброшено";
     EXPECT_THROW(tree_int->Get(bad_index), std::invalid_argument) << "Ожидается std::invalid_argument при Get(" << bad_index << "). По факту : исключение не выброшено";
-    EXPECT_THROW(tree_int->bypass(bad_order, [](const int&, const int&){}), std::invalid_argument) << "Ожидается std::invalid_argument для строки обхода \"" << bad_order << "\". По факту : исключение не выброшено";
+    EXPECT_THROW(tree_int->traverse(bad_order, [](const int&, const int&){}), std::invalid_argument) << "Ожидается std::invalid_argument для строки обхода \"" << bad_order << "\". По факту : исключение не выброшено";
+    EXPECT_THROW(tree_int->GetIterator(bad_order), std::invalid_argument) << "Ожидается std::invalid_argument при GetIterator(\"" << bad_order << "\")";
+    EXPECT_THROW(tree_int->traversal(bad_order), std::invalid_argument) << "Ожидается std::invalid_argument при traversal(\"" << bad_order << "\")";
 
     if (testing::Test::HasFailure()){
         std::cout << "\n---Текущее дерево tree_int при проверке исключений---\n";
@@ -186,7 +188,7 @@ TEST_P(AVLBypassParamTest, all_six_traversals){
     t.insert(30, 30);
 
     std::vector<int> actual_keys;
-    t.bypass(order, [&actual_keys](const int& k, const int&){
+    t.traverse(order, [&actual_keys](const int& k, const int&){
         actual_keys.push_back(k);
     });
 
@@ -206,6 +208,46 @@ INSTANTIATE_TEST_SUITE_P(BypassParams, AVLBypassParamTest, testing::Values(
     std::make_tuple("PLK", std::vector<int>{30, 10, 20}),
     std::make_tuple("PKL", std::vector<int>{30, 20, 10})
 ));
+
+class AVLIteratorOrderParamTest : public AVL_Fixture,
+                                  public testing::WithParamInterface<std::string>{};
+
+TEST_P(AVLIteratorOrderParamTest, iterator_matches_traverse){
+    std::string order = GetParam();
+
+    AVLTree<int, int> t;
+    for (int x :{40, 20, 60, 10, 30, 50, 70}){
+        t.insert(x, x * 10);
+    }
+
+    std::vector<int> expected_keys;
+    std::vector<int> expected_vals;
+    t.traverse(order, [&expected_keys, &expected_vals](const int& k, const int& v){
+        expected_keys.push_back(k);
+        expected_vals.push_back(v);
+    });
+
+    std::vector<int> iterator_keys;
+    for (auto it = t.GetIterator(order); it.HasNext(); it.Next()){
+        iterator_keys.push_back(it.GetCurrentKey());
+    }
+    EXPECT_EQ(iterator_keys, expected_keys) << "GetIterator(\"" << order << "\") должен давать тот же порядок, что traverse";
+
+    std::vector<int> range_vals;
+    for (auto v : t.traversal(order)){
+        range_vals.push_back(v);
+    }
+    EXPECT_EQ(range_vals, expected_vals) << "for по traversal(\"" << order << "\") должен давать тот же порядок, что traverse";
+
+    EXPECT_FALSE(empty_tree->GetIterator(order).HasNext()) << "У пустого дерева итератор с порядком \"" << order << "\" не должен иметь элементов";
+
+    if (testing::Test::HasFailure()){
+        std::cout << "\n---Тестируем итератор с порядком " << order << "---\n";
+        std::cout << show_tree(t);
+    }
+}
+
+INSTANTIATE_TEST_SUITE_P(IteratorOrders, AVLIteratorOrderParamTest, testing::Values("KLP", "KPL", "LKP", "LPK", "PLK", "PKL"));
 
 TEST_F(AVL_Fixture, subtree_extract_and_contains){
     AVLTree<int, int> base;
