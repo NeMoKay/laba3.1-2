@@ -249,6 +249,60 @@ TEST_P(AVLIteratorOrderParamTest, iterator_matches_traverse){
 
 INSTANTIATE_TEST_SUITE_P(IteratorOrders, AVLIteratorOrderParamTest, testing::Values("KLP", "KPL", "LKP", "LPK", "PLK", "PKL"));
 
+static_assert(IEnumerator<AVLTree<int, int>::TreeIterator>, "Итератор дерева должен подходить под IEnumerator");
+static_assert(IEnumerable<AVLTree<int, int>>, "Дерево должно подходить под IEnumerable");
+static_assert(IEnumerable<Enumerable<AVLTree<int, int>::TreeIterator>>, "Enumerable должен подходить под IEnumerable");
+static_assert(!IEnumerator<int>, "int не должен подходить под IEnumerator");
+
+TEST_F(AVL_Fixture, enumerator_movenext_current_reset){
+    AVLTree<int, int> t;
+    for (int x :{40, 20, 60, 10, 30, 50, 70}){
+        t.insert(x, x * 10);
+    }
+
+    for (std::string order :{"KLP", "LKP", "PLK"}){
+        std::vector<int> expected;
+        t.traverse(order, [&expected](const int&, const int& v){
+            expected.push_back(v);
+        });
+
+        auto e = t.GetEnumerator(order);
+        std::vector<int> first_pass;
+        while (e.MoveNext()){
+            first_pass.push_back(e.Current());
+        }
+        EXPECT_EQ(first_pass, expected) << "MoveNext/Current должны давать тот же порядок, что traverse(\"" << order << "\")";
+
+        e.Reset();
+        std::vector<int> second_pass;
+        while (e.MoveNext()){
+            second_pass.push_back(e.Current());
+        }
+        EXPECT_EQ(second_pass, expected) << "После Reset обход \"" << order << "\" должен начаться заново";
+    }
+
+    auto empty_e = empty_tree->GetEnumerator();
+    EXPECT_FALSE(empty_e.MoveNext()) << "У пустого дерева первый MoveNext должен вернуть false";
+}
+
+TEST_F(AVL_Fixture, enumerable_holds_enumerator){
+    Enumerable<AVLTree<int, int>::TreeIterator> en(tree_int->GetEnumerator("KLP"));
+
+    std::vector<int> expected;
+    tree_int->traverse("KLP", [&expected](const int&, const int& v){
+        expected.push_back(v);
+    });
+
+    for (int pass = 0; pass < 2; pass++){
+        auto e = en.GetEnumerator();
+        std::vector<int> actual;
+        while (e.MoveNext()){
+            actual.push_back(e.Current());
+        }
+        EXPECT_EQ(actual, expected) << "Enumerable должен каждый раз отдавать перебиральщик с начала, проход " << pass;
+    }
+}
+
 TEST_F(AVL_Fixture, subtree_extract_and_contains){
     AVLTree<int, int> base;
     for (int x :{40, 20, 60, 10, 30, 50, 70}){

@@ -5,6 +5,26 @@
 #include <string>
 #include <algorithm>
 #include <type_traits>
+#include <concepts>
+
+
+template <typename F, typename T>
+concept Mapper = std::is_invocable_r_v<T, F, T>;
+
+template <typename F, typename T>
+concept Reducer = std::is_invocable_r_v<T, F, T, T>;
+
+template <typename E>
+concept IEnumerator = requires(E e){
+    e.MoveNext();
+    e.Current();
+    e.Reset();
+};
+
+template <typename C>
+concept IEnumerable = requires(C c){
+    c.GetEnumerator();
+};
 
 
 template <typename Key, typename Value = Key>
@@ -81,13 +101,13 @@ public:
     bool IfInSubTree(const AVLTree<Key, Value>& sub) const;
 
 
-    template <typename Func>
+    template <Mapper<Value> Func>
     AVLTree<Key, Value>* map(Func f) const;
 
-    template <typename Predicate>
+    template <std::predicate<Value> Predicate>
     AVLTree<Key, Value>* where(Predicate p) const;
 
-    template <typename Func>
+    template <Reducer<Value> Func>
     Value reduce(Func f, const Value& start_value) const;
 
 
@@ -101,6 +121,8 @@ public:
         std::stack<Frame> path;
         std::string order;
         Node* current = nullptr;
+        Node* start = nullptr;
+        bool started = false;
         void advance();
     public:
         TreeIterator(Node* root, const std::string& order = "LKP");
@@ -112,9 +134,14 @@ public:
         Value operator*() const;
         TreeIterator& operator++();
         bool operator!=(const TreeIterator& other) const;
+
+        bool MoveNext();
+        Value Current() const;
+        void Reset();
     };
 
     TreeIterator GetIterator(const std::string& order = "LKP") const;
+    TreeIterator GetEnumerator(const std::string& order = "LKP") const;
     TreeIterator begin() const;
     TreeIterator end() const;
 
@@ -130,7 +157,16 @@ public:
 
     Traversal traversal(const std::string& order) const;
 
+};
 
+
+template <IEnumerator E>
+class Enumerable{
+private:
+    E enumerator;
+public:
+    Enumerable(const E& enumerator);
+    E GetEnumerator() const;
 };
 
 

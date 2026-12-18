@@ -436,9 +436,8 @@ void AVLTree<Key, Value>::traverse(const std::string& order, Func action) const{
 
 
 template <typename Key, typename Value>
-template <typename Func>
+template <Mapper<Value> Func>
 AVLTree<Key, Value>* AVLTree<Key, Value>::map(Func f) const{
-    static_assert(std::is_invocable_r_v<Value, Func, Value>, "map: функция должна принимать Value и возвращать Value");
     AVLTree<Key, Value>* new_tree = new AVLTree<Key, Value>();
     for(auto it = GetIterator(); it.HasNext(); it.Next()){
         new_tree->insert(it.GetCurrentKey(), f(it.GetCurrentItem()));
@@ -447,9 +446,8 @@ AVLTree<Key, Value>* AVLTree<Key, Value>::map(Func f) const{
 }
 
 template <typename Key, typename Value>
-template <typename Predicate>
+template <std::predicate<Value> Predicate>
 AVLTree<Key, Value>* AVLTree<Key, Value>::where(Predicate f) const{
-    static_assert(std::is_invocable_r_v<bool, Predicate, Value>, "where: предикат должен принимать Value и возвращать bool");
     AVLTree<Key, Value>* new_tree = new AVLTree<Key, Value>();
 
     for(auto it = GetIterator(); it.HasNext(); it.Next()){
@@ -463,9 +461,8 @@ AVLTree<Key, Value>* AVLTree<Key, Value>::where(Predicate f) const{
 
 
 template <typename Key, typename Value>
-template <typename Func>
+template <Reducer<Value> Func>
 Value AVLTree<Key, Value>::reduce(Func f, const Value& start_value) const{
-    static_assert(std::is_invocable_r_v<Value, Func, Value, Value>, "reduce: функция должна принимать два Value и возвращать Value");
     Value res = start_value;
     for(auto temp : *this){
        res = f(temp, res);
@@ -504,7 +501,7 @@ void AVLTree<Key, Value>::TreeIterator::advance(){
 }
 
 template <typename Key, typename Value>
-AVLTree<Key, Value>::TreeIterator::TreeIterator(Node* root, const std::string& order) : order(order){
+AVLTree<Key, Value>::TreeIterator::TreeIterator(Node* root, const std::string& order) : order(order), start(root){
     if(root != nullptr){
         path.push({root, 0});
     }
@@ -593,4 +590,43 @@ template <typename Key, typename Value>
 typename AVLTree<Key, Value>::Traversal AVLTree<Key, Value>::traversal(const std::string& order) const{
     traverse_string(order);
     return Traversal(root, order);
+}
+
+template <typename Key, typename Value>
+bool AVLTree<Key, Value>::TreeIterator::MoveNext(){
+    if(!started){
+        started = true;
+        return current != nullptr;
+    }
+    return Next();
+}
+
+template <typename Key, typename Value>
+Value AVLTree<Key, Value>::TreeIterator::Current() const{
+    return GetCurrentItem();
+}
+
+template <typename Key, typename Value>
+void AVLTree<Key, Value>::TreeIterator::Reset(){
+    path = std::stack<Frame>();
+    if(start != nullptr){
+        path.push({start, 0});
+    }
+    started = false;
+    advance();
+}
+
+template <typename Key, typename Value>
+typename AVLTree<Key, Value>::TreeIterator AVLTree<Key, Value>::GetEnumerator(const std::string& order) const{
+    return GetIterator(order);
+}
+
+template <IEnumerator E>
+Enumerable<E>::Enumerable(const E& enumerator) : enumerator(enumerator) {}
+
+template <IEnumerator E>
+E Enumerable<E>::GetEnumerator() const{
+    E copy = enumerator;
+    copy.Reset();
+    return copy;
 }

@@ -1,5 +1,5 @@
 CXX = g++
-CXXFLAGS = -std=c++17 -O2 -Iinclude -Itest -I/opt/homebrew/include -I/usr/local/include
+CXXFLAGS = -std=c++20 -O2 -Iinclude -Itest -I/opt/homebrew/include -I/usr/local/include
 LDFLAGS = -L/opt/homebrew/lib -L/usr/local/lib -lgtest -lgtest_main -pthread
 
 ALL_TESTS = $(wildcard test/*.cpp)
@@ -16,7 +16,7 @@ laba1: main1
 laba2: qt
 
 qt:
-	$(CXX) -std=c++17 -O2 -Iinclude $(QT_FLAGS) -DLAB_ROOT=\"$(CURDIR)\" qt_finder/main.cpp qt_finder/FinderWindow.cpp -o qt_finder_bin $(QT_LIBS)
+	$(CXX) -std=c++20 -O2 -Iinclude $(QT_FLAGS) -DLAB_ROOT=\"$(CURDIR)\" qt_finder/main.cpp qt_finder/FinderWindow.cpp -o qt_finder_bin $(QT_LIBS)
 	./qt_finder_bin
 
 main1:
